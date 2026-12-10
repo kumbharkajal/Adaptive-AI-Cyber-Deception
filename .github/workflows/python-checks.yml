@@ -1,5 +1,5 @@
 
-name: Honeypot Python Checks
+name: Honeypot Infrastructure Checks
 
 on:
   push:
@@ -24,14 +24,22 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Validate Python syntax
+      - name: Check Python syntax
         run: |
-          python -m py_compile honeypot/scripts/validate_logs.py
+          python -m py_compile \
+            honeypot/scripts/validate_logs.py \
+            honeypot/scripts/sanitize_logs.py
 
-      - name: Run tests
+      - name: Run Python tests
         run: |
           if [ -d tests ]; then
+            python -m pip install pytest
             python -m pytest -q
           else
-            echo "No tests directory yet."
+            echo "No tests directory yet. Skipping pytest."
           fi
+
+      - name: Check shell script syntax
+        run: |
+          bash -n honeypot/scripts/check_honeypot.sh
+          bash -n honeypot/scripts/collect_logs.sh
