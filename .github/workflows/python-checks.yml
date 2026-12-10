@@ -1,0 +1,45 @@
+
+name: Honeypot Infrastructure Checks
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/**"
+
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check Python syntax
+        run: |
+          python -m py_compile \
+            honeypot/scripts/validate_logs.py \
+            honeypot/scripts/sanitize_logs.py
+
+      - name: Run Python tests
+        run: |
+          if [ -d tests ]; then
+            python -m pip install pytest
+            python -m pytest -q
+          else
+            echo "No tests directory yet. Skipping pytest."
+          fi
+
+      - name: Check shell script syntax
+        run: |
+          bash -n honeypot/scripts/check_honeypot.sh
+          bash -n honeypot/scripts/collect_logs.sh
