@@ -221,3 +221,22 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Secrets
+.env
+*.pem
+*.key
+
+# Raw honeypot data
+honeypot/raw_logs/
+honeypot/downloads/
+
+# Temporary files
+*.tmp
+*.log
