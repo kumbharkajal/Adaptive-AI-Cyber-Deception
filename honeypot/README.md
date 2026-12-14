@@ -171,3 +171,64 @@ HTTP honeypot is a later extension.
 
 Python log parsing and AI/ML classification are handled by other
 team members. Flask and ELK are handled by the backend member.
+
+
+## Cowrie Log Sanitization
+
+The project includes a Python utility to create sanitized
+copies of Cowrie JSON event logs before sharing sample data.
+
+### Script
+
+`honeypot/scripts/sanitize_logs.py`
+
+### Features
+
+- Recursively redacts sensitive JSON fields.
+- Redacts usernames and passwords.
+- Redacts credentials embedded in login messages.
+- Redacts IP addresses, UUIDs and session identifiers.
+- Redacts TTY log paths and identifiers.
+- Preserves only explicitly approved test commands.
+- Rejects malformed JSON records.
+- Prevents source-file overwriting.
+- Uses a temporary output file and replaces the
+  destination only after successful processing.
+
+### Usage
+
+Run from the project root:
+
+```bash
+python3 honeypot/scripts/sanitize_logs.py
+```
+
+Optional source and destination:
+
+```bash
+python3 honeypot/scripts/sanitize_logs.py \
+  /path/to/cowrie.json \
+  /path/to/sanitized/cowrie_sample.json
+```
+
+### Validation
+
+```bash
+python3 honeypot/scripts/validate_logs.py \
+  /path/to/sanitized
+```
+
+### Automated Tests
+
+Run the sanitizer unit tests from the project root:
+
+```bash
+python3 -m unittest discover -s honeypot/tests -v
+```
+
+The tests cover recursive redaction, command filtering, malformed
+input handling, source-file protection and output preservation.
+
+Always inspect sanitized output manually before sharing.
+Do not commit raw Cowrie logs, passwords, session data
+or private backups.
