@@ -8,80 +8,143 @@ Member 2 — Attack Simulation & Log Collection
 
 ## 1. Purpose
 
-This document identifies potential data-quality issues in Cowrie JSON logs and provides recommendations for handling them during parsing, storage and analysis.
+This document identifies data-quality observations and potential issues in the sanitized Cowrie JSON sample. It provides recommendations for handling these issues during parsing, storage and analysis.
+
+**Sample inspected:** `honeypot/samples/cowrie_sample.json`
 
 ## 2. Data Quality Checks
 
 | Check | Description | Current Status |
 |---|---|---|
-| JSON validity | Each non-empty line should contain valid JSON | Validation script available; actual result not independently checked |
-| Empty records | Empty lines should be ignored | Handled by validator |
-| Missing fields | Some events may not contain all fields | Actual logs pending inspection |
-| Null values | Fields may contain null values | Actual logs pending inspection |
-| Duplicate events | Repeated records may occur | Not yet checked |
-| Timestamp format | Timestamps should be consistently parseable | Not yet checked |
-| Event type | Event identifiers should be available for classification | Not yet checked |
-| Sensitive information | IP addresses, credentials and session details may require protection | Sanitization script available; manual review pending |
+| JSON format | Records are stored as JSON objects, one per line | Format observed |
+| JSON validity | Each record should contain valid JSON | Actual validator result pending |
+| Empty records | Empty lines should be identified | Not independently verified |
+| Missing fields | Different event types may contain different fields | Event-specific fields observed |
+| Null values | Fields may contain null values | No general conclusion established |
+| Duplicate events | Repeated records should be investigated | Duplicate field observed; full duplicate analysis pending |
+| Timestamp format | Timestamps should be consistently parseable | ISO 8601 UTC timestamps observed |
+| Event type | Event identifiers should be available | Verified; multiple event types observed |
+| Sensitive information | Sensitive fields should be sanitized before sharing | Redacted values observed; manual review still required |
 
-## 3. Potential Data Quality Issues
+## 3. Observed Data Quality Issues
 
-### A. Missing Fields
-Different event types may contain different fields.
+### A. Redacted Fields
 
-**Recommendation:** Handle missing fields safely instead of assuming every event has the same structure.
+The shared sample contains redacted values for fields such as:
 
-### B. Invalid JSON
-A malformed JSON line may cause parsing errors.
+- Source and destination IP addresses.
+- Source and destination ports.
+- Session identifiers.
+- Usernames and passwords.
+- Sensor and UUID identifiers.
+- Terminal log references and hash values.
 
-**Recommendation:** Record invalid lines and their line numbers. Do not silently discard errors.
+**Impact:** Original values cannot be used for detailed network analysis or reliable session correlation.
 
-### C. Duplicate Events
-Repeated records may affect event counts and analysis.
+**Recommendation:** Preserve redaction in shared samples and use authorized original logs only within the isolated project environment.
 
-**Recommendation:** Inspect timestamps, event identifiers and available unique identifiers before deciding whether records are duplicates.
+### B. Session Correlation Limitations
 
-### D. Timestamp Issues
-Incorrect or inconsistent timestamps may affect event ordering and campaign analysis.
+Session identifiers are redacted in the shared sample.
+
+**Impact:** Events cannot be reliably grouped into individual sessions using the shared session identifier.
+
+**Recommendation:** Retain consistent session identifiers in authorized internal analysis data, while keeping shared samples sanitized.
+
+### C. Missing Event Types
+
+The sample contains three successful-login events but no failed-login event.
+
+**Impact:** Failed authentication behaviour cannot be analysed using this sample.
+
+**Recommendation:** Collect a separately approved failed-login test record if this scenario is required.
+
+### D. Event-Specific Fields
+
+Different event types contain different fields. For example, command events contain an `input` field, while SSH key-exchange events contain algorithm-related fields.
+
+**Impact:** Assuming that every event has identical fields may cause parsing errors.
+
+**Recommendation:** Use event-specific parsing and handle missing fields safely.
+
+### E. Redacted Command Input
+
+One command is represented as `[REDACTED_COMMAND]`.
+
+**Impact:** The original command cannot be examined.
+
+**Recommendation:** Treat redacted command content as unavailable rather than interpreting it as an actual command.
+
+### F. Timestamp Handling
+
+The sample contains timestamps in ISO 8601 UTC format, using the `Z` suffix.
+
+**Impact:** Incorrect timestamp conversion could affect event ordering.
 
 **Recommendation:** Parse timestamps consistently and preserve the original timestamp value.
 
-### E. Sensitive Information
-Logs may contain IP addresses, usernames, passwords, session identifiers or command inputs.
+### G. Duplicate Events
 
-**Recommendation:** Review sanitized samples manually before sharing them.
+The sample includes a `duplicate` field with a boolean data type.
 
-## 4. Sanitization Limitations
+**Impact:** The presence of this field alone does not establish that duplicate records exist.
 
-The current sanitization script replaces selected fields, including:
+**Recommendation:** Inspect actual values and compare event identifiers, timestamps and available unique identifiers before removing any records.
 
-- src_ip and dst_ip
-- src_port and dst_port
-- session
-- uuid
-- sensor
-- ttylog
+### H. Empty and Missing Values
 
-It does not automatically inspect every nested field or sensitive value inside command inputs and messages.
+Some records contain an empty `message` string.
 
-Manual review is required before sharing the sanitized file.
+**Impact:** Empty strings and absent fields may be interpreted differently during processing.
+
+**Recommendation:** Handle empty strings, missing fields, null values and redacted placeholders separately.
+
+## 4. Sanitization Observations and Limitations
+
+The shared sample shows redaction of several sensitive values, including network identifiers, credentials and session-related information.
+
+However:
+
+- Redaction does not guarantee that every sensitive value has been removed.
+- Command inputs and message text should be reviewed.
+- Nested fields should also be inspected.
+- Redacted values should not be treated as original data.
+- The sanitization script's successful execution must be verified separately.
+
+Manual review is required before sharing any sample.
 
 ## 5. Recommendations for Data Processing
 
-1. Preserve original Cowrie logs.
+1. Preserve original Cowrie logs without modification.
 2. Use sanitized copies for shared development.
 3. Validate JSON before parsing.
-4. Handle missing and null fields.
+4. Handle missing, empty, null and redacted values separately.
 5. Preserve timestamps and event identifiers.
-6. Check for duplicate records.
-7. Document any transformation applied to the data.
-8. Do not execute commands or files captured in honeypot logs.
+6. Use event-specific parsing.
+7. Investigate duplicates before removing records.
+8. Document all sanitization and transformation steps.
+9. Avoid executing commands or files captured in honeypot logs.
+10. Record validation results rather than assuming validation succeeded.
 
 ## 6. Current Status
 
-- Validation script inspected.
-- Sanitization script inspected.
-- Actual JSON records: Pending.
-- Missing-field analysis: Pending.
-- Duplicate analysis: Pending.
-- Timestamp verification: Pending.
-- Sanitized sample review: Pending.
+| Activity | Status |
+|---|---|
+| Sanitization script inspected | Completed |
+| Validation script inspected | Completed |
+| Sanitized JSON sample obtained | Completed |
+| Event types inspected | Completed |
+| Redacted fields identified | Completed |
+| Timestamp format inspected | Completed |
+| Missing-event observation recorded | Completed |
+| Full duplicate analysis | Pending |
+| JSON validator execution | Pending |
+| Complete manual sanitization review | Pending |
+
+## 7. Conclusion
+
+The sanitized Cowrie sample provides useful information about SSH connections, successful authentication, command inputs and session closure events.
+
+However, redacted session identifiers, unavailable network values and the absence of failed-login events limit certain types of analysis.
+
+These limitations should be considered by Members 3 and 4 during data processing, analysis and backend integration.
