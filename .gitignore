@@ -240,3 +240,4 @@ honeypot/downloads/
 # Temporary files
 *.tmp
 *.log
+ai_ml/output/
