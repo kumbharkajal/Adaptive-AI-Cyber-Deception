@@ -14,7 +14,7 @@ from sanitize_logs import sanitize, sanitize_value
 
 class TestSanitizeValue(unittest.TestCase):
 
-    def test_sensitive_fields_are_redacted_recursively(self):
+    def test_sensitive_fields_are_redacted_and_ids_are_pseudonymized(self):
         event = {
             "username": "test-user",
             "password": "dummy-password",
@@ -29,9 +29,14 @@ class TestSanitizeValue(unittest.TestCase):
 
         self.assertEqual(result["username"], "[REDACTED]")
         self.assertEqual(result["password"], "[REDACTED]")
-        self.assertEqual(result["session"], "[REDACTED]")
+
+        self.assertTrue(result["session"].startswith("SESSION_"))
+        self.assertNotEqual(result["session"], "[REDACTED]")
+
         self.assertEqual(result["nested"]["src_ip"], "[REDACTED]")
-        self.assertEqual(result["nested"]["uuid"], "[REDACTED]")
+
+        self.assertTrue(result["nested"]["uuid"].startswith("UUID_"))
+        self.assertNotEqual(result["nested"]["uuid"], "[REDACTED]")
 
     def test_login_credentials_are_redacted_from_message(self):
         event = {
@@ -63,6 +68,35 @@ class TestSanitizeValue(unittest.TestCase):
         result = sanitize_value(event)
 
         self.assertEqual(result["input"], "[REDACTED_COMMAND]")
+
+    def test_distinct_sessions_get_distinct_ids(self):
+        first = sanitize_value({"session": "original-session-A"})
+        second = sanitize_value({"session": "original-session-B"})
+
+        self.assertNotEqual(
+            first["session"],
+            second["session"],
+        )
+
+
+    def test_same_session_gets_same_id(self):
+        first = sanitize_value({"session": "original-session-A"})
+        second = sanitize_value({"session": "original-session-A"})
+
+        self.assertEqual(
+            first["session"],
+            second["session"],
+        )
+
+
+    def test_distinct_uuids_get_distinct_ids(self):
+        first = sanitize_value({"uuid": "original-uuid-A"})
+        second = sanitize_value({"uuid": "original-uuid-B"})
+
+        self.assertNotEqual(
+            first["uuid"],
+            second["uuid"],
+        )
 
 
 class TestSanitizeFile(unittest.TestCase):
