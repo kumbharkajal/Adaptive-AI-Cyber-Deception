@@ -1,9 +1,79 @@
-
 import json
 import re
 import sys
 import tempfile
 from pathlib import Path
+from collections import defaultdict
+
+# Separate mappings prevent a session ID and UUID with the same
+# original text from receiving the same pseudonym.
+SESSION_MAP = {}
+UUID_MAP = {}
+
+SESSION_COUNTER = 0
+UUID_COUNTER = 0
+
+
+def pseudonymize_identifier(value, identifier_type):
+    """
+    Assign one stable pseudonymous identifier to each original ID.
+
+    The same original identifier always receives the same pseudonym
+    during one sanitization run.
+    """
+    global SESSION_COUNTER, UUID_COUNTER
+
+    if value is None or value == "":
+        return value
+
+    original = str(value)
+
+    if identifier_type == "session":
+        mapping = SESSION_MAP
+
+        if original not in mapping:
+            SESSION_COUNTER += 1
+            mapping[original] = f"SESSION_{SESSION_COUNTER:03d}"
+
+    elif identifier_type == "uuid":
+        mapping = UUID_MAP
+
+        if original not in mapping:
+            UUID_COUNTER += 1
+            mapping[original] = f"UUID_{UUID_COUNTER:03d}"
+
+    else:
+        return value
+
+    return mapping[original]
+
+
+def pseudonymize_identifiers(record):
+    """
+    Recursively pseudonymize session and UUID fields in a Cowrie record.
+    Does not modify event IDs or timestamps.
+    """
+    if isinstance(record, dict):
+        updated = {}
+
+        for key, value in record.items():
+            normalized_key = str(key).lower().replace("-", "_")
+
+            if normalized_key in ("session", "session_id", "sessionid"):
+                updated[key] = pseudonymize_identifier(value, "session")
+
+            elif normalized_key in ("uuid", "unique_id"):
+                updated[key] = pseudonymize_identifier(value, "uuid")
+
+            else:
+                updated[key] = pseudonymize_identifiers(value)
+
+        return updated
+
+    if isinstance(record, list):
+        return [pseudonymize_identifiers(item) for item in record]
+
+    return record
 
 DEFAULT_SOURCE = Path(
     "/mnt/d/CyberDeception/HoneypotLogs/cowrie/cowrie.json"
@@ -16,8 +86,9 @@ DEFAULT_DESTINATION = Path(
 REDACTED = "[REDACTED]"
 
 SENSITIVE_FIELDS = {
-    "session","sessionid",
-"ip",
+    "session",
+    "sessionid",
+    "ip",
     "uuid",
     "src_ip",
     "src_port",
@@ -94,6 +165,14 @@ def sanitize_message(value):
 
 def sanitize_value(value, field=None):
     """Recursively sanitize dictionaries and lists."""
+
+    # Preserve session identity using consistent pseudonymous IDs.
+    if field and field.lower() in ("session", "session_id", "sessionid"):
+        return pseudonymize_identifier(value, "session")
+
+    # Preserve UUID identity using consistent pseudonymous IDs.
+    if field and field.lower() in ("uuid", "unique_id"):
+        return pseudonymize_identifier(value, "uuid")
 
     if field and field.lower() in SENSITIVE_FIELDS:
         return REDACTED
@@ -209,7 +288,46 @@ def sanitize(source: Path, destination: Path) -> int:
     print(f"Output: {destination}")
     print("Review the output manually before sharing.")
     return 0
+def test_distinct_sessions_get_distinct_ids(self):
+    from honeypot.scripts.sanitize_logs import (
+        SESSION_MAP,
+        pseudonymize_identifiers,
+    )
 
+    SESSION_MAP.clear()
+
+    first = pseudonymize_identifiers({"session": "original-A"})
+    second = pseudonymize_identifiers({"session": "original-B"})
+
+    self.assertNotEqual(first["session"], second["session"])
+
+
+def test_same_session_gets_same_id(self):
+    from honeypot.scripts.sanitize_logs import (
+        SESSION_MAP,
+        pseudonymize_identifiers,
+    )
+
+    SESSION_MAP.clear()
+
+    first = pseudonymize_identifiers({"session": "original-A"})
+    second = pseudonymize_identifiers({"session": "original-A"})
+
+    self.assertEqual(first["session"], second["session"])
+
+
+def test_distinct_uuids_get_distinct_ids(self):
+    from honeypot.scripts.sanitize_logs import (
+        UUID_MAP,
+        pseudonymize_identifiers,
+    )
+
+    UUID_MAP.clear()
+
+    first = pseudonymize_identifiers({"uuid": "uuid-original-A"})
+    second = pseudonymize_identifiers({"uuid": "uuid-original-B"})
+
+    self.assertNotEqual(first["uuid"], second["uuid"])
 
 if __name__ == "__main__":
     source = (
