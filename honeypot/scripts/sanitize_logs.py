@@ -86,6 +86,10 @@ DEFAULT_DESTINATION = Path(
 REDACTED = "[REDACTED]"
 
 SENSITIVE_FIELDS = {
+    "session",
+    "sessionid",
+    "ip",
+    "uuid",
     "src_ip",
     "src_port",
     "dst_ip",
@@ -163,14 +167,14 @@ def sanitize_value(value, field=None):
     """Recursively sanitize dictionaries and lists."""
 
     # Preserve session identity using consistent pseudonymous IDs.
-    if field in ("session", "session_id", "sessionid"):
+    if field and field.lower() in ("session", "session_id", "sessionid"):
         return pseudonymize_identifier(value, "session")
 
     # Preserve UUID identity using consistent pseudonymous IDs.
-    if field in ("uuid", "unique_id"):
+    if field and field.lower() in ("uuid", "unique_id"):
         return pseudonymize_identifier(value, "uuid")
 
-    if field in SENSITIVE_FIELDS:
+    if field and field.lower() in SENSITIVE_FIELDS:
         return REDACTED
 
     if field == "input":
